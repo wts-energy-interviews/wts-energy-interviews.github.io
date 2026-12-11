@@ -283,11 +283,11 @@ function adminRender(){
   if(!adm&&A.tab==='settings')A.tab='schedule';
   $('#hero').innerHTML=`<h1>${adm?'Interview allocation':'Interview overview'}</h1><p>IMI Malaysia interviews · ${D.days.length} days · ${D.slots.length} times · ${D.P} panels · ${cap} places. Candidate bookings are <b style="color:#FCA400">${D.config.open?'open':'closed'}</b>.</p>`;
   const tabs=adm?[['schedule','Schedule'],['people','Approved emails ('+D.allowed.length+')'],['log','Activity'],['settings','Settings']]:[['schedule','Schedule'],['people','Candidates ('+D.allowed.length+')'],['log','Activity']];
-  app.innerHTML=`<div class="ahead"><h2 style="margin:0">${adm?'Admin':'WTS Energy team'} ${adm?'':'<span class="pill no" style="vertical-align:middle;margin-left:6px">View only</span>'}</h2><div class="actions" style="margin:0"><button class="btn sm ghost" id="rf" type="button">Refresh</button><button class="btn sm navy" id="csv" type="button">Download schedule (CSV)</button><button class="btn sm ghost" id="lo" type="button">Sign out</button></div></div>
+  app.innerHTML=`<div class="ahead"><h2 style="margin:0">${adm?'Admin':'WTS Energy team'} ${adm?'':'<span class="pill no" style="vertical-align:middle;margin-left:6px">View only</span>'}</h2><div class="actions" style="margin:0"><button class="btn sm ghost" id="rf" type="button">Refresh</button><button class="btn sm navy" id="pdf" type="button">Download schedule (PDF)</button><button class="btn sm ghost" id="lo" type="button">Sign out</button></div></div>
   <div class="stats"><div class="stat"><b>${D.allowed.length}</b><span>Approved candidates</span></div><div class="stat hi"><b>${booked}</b><span>Booked</span></div><div class="stat"><b>${D.allowed.length-booked}</b><span>Approved, not yet booked</span></div><div class="stat"><b>${cap-booked}</b><span>Places left of ${cap}</span></div></div>
   <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button class="tab" role="tab" type="button" data-t="${k}" aria-selected="${A.tab===k}">${esc(l)}</button>`).join('')}</div><div id="tb"></div>`;
   $('#rf').onclick=()=>load(false).then(()=>toast('Updated'));
-  $('#csv').onclick=()=>download('IMI-interview-schedule.csv','﻿'+csv(),'text/csv');
+  $('#pdf').onclick=pdfSchedule;
   $('#lo').onclick=()=>{try{sessionStorage.removeItem('iv_admin')}catch(e){}A.pass='';A.role='';A.D=null;signIn('wts')};
   app.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{A.tab=b.dataset.t;adminRender()});
   ({schedule:tSched,people:tPeople,log:tLog,settings:tSettings})[A.tab]();
@@ -393,6 +393,56 @@ function csv(){
     out.push([dayS(s.day)+' 2026',D.dayBy[s.day].location,tm(s.start_at),tm(s.end_at),'Panel '+b.panel,a.full_name||'',b.email,a.role||'','Booked',fLog.format(new Date(b.updated_at)),b.by_admin?'Yes':''])});
   D.allowed.filter(a=>!D.bk[a.email]).forEach(a=>out.push(['','','','','',a.full_name,a.email,a.role,'Not booked','','']));
   return out.map(r=>r.map(q).join(',')).join('\r\n');
+}
+
+let jsP=null;
+function loadJsPDF(){if(window.jspdf)return Promise.resolve(window.jspdf);if(!jsP)jsP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';s.onload=()=>window.jspdf?res(window.jspdf):rej(new Error('jspdf'));s.onerror=()=>{jsP=null;rej(new Error('load'))};document.head.appendChild(s)});return jsP}
+function imgData(img){const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0);return{d:c.toDataURL('image/jpeg',0.95),w:c.width,h:c.height}}
+async function pdfSchedule(){
+  const btn=$('#pdf');btn.disabled=true;btn.textContent='Preparing PDF…';
+  try{
+    const{jsPDF}=await loadJsPDF();
+    const D=A.D,doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+    const W=297,H=210,M=12,T=s=>String(s??'').replace(/[   ]/g,' ');
+    const lw=imgData($('.lw')),li=imgData($('.li')),made=T(fLog.format(new Date()));
+    const navy=[62,68,87],ink=[34,39,58],grey=[123,128,144],soft=[185,189,200],tB=[234,246,252],line=[225,228,238],card=[244,245,250];
+    const fit=(t,w)=>{t=T(t);if(doc.getTextWidth(t)<=w)return t;let o=t;while(o.length>1&&doc.getTextWidth(o+'…')>w)o=o.slice(0,-1);return o+'…'};
+    D.days.forEach((d,di)=>{
+      if(di)doc.addPage();
+      const wh=9,ih=12.5;
+      doc.addImage(lw.d,'JPEG',M,M+0.5,wh*lw.w/lw.h,wh);
+      doc.addImage(li.d,'JPEG',W-M-ih*li.w/li.h,M-1.5,ih*li.w/li.h,ih);
+      doc.setDrawColor(...line);doc.setLineWidth(0.3);doc.line(M,M+15,W-M,M+15);
+      const sl=D.slots.filter(s=>s.day===d.day),n=D.bookings.filter(b=>D.slot[b.slot_id].day===d.day).length;
+      doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...grey);doc.text('IMI Malaysia interviews · Interview schedule',M,M+22);
+      doc.setFont('helvetica','bold');doc.setFontSize(17);doc.setTextColor(...navy);doc.text(T(dayL(d.day)+' · '+d.location),M,M+30);
+      doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...grey);
+      doc.text(fit((d.venue?'Venue: '+d.venue:'Venue to be confirmed')+'   ·   '+n+' of '+sl.length*D.P+' places booked',W-2*M),M,M+36);
+      const top=M+41,tw=W-2*M,cT=34,cP=(tw-cT)/D.P,hH=8,rh=10.6;
+      doc.setFillColor(...navy);doc.rect(M,top,tw,hH,'F');
+      doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(255,255,255);
+      doc.text('Time',M+3,top+5.4);for(let p=1;p<=D.P;p++)doc.text('Panel '+p,M+cT+(p-1)*cP+3.5,top+5.4);
+      let y=top+hH,lunch=false;
+      sl.forEach(s=>{
+        if(!isAM(s.start_at)&&!lunch){lunch=true;doc.setFillColor(...card);doc.rect(M,y,tw,6,'F');doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);doc.text('Lunch break · 1:00 pm – 2:00 pm',W/2,y+4.1,{align:'center'});y+=6}
+        doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(...ink);doc.text(T(tm(s.start_at)),M+3,y+4.7);
+        doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);doc.text(T('to '+tm(s.end_at)),M+3,y+8.5);
+        for(let p=1;p<=D.P;p++){const x=M+cT+(p-1)*cP,b=D.cell[s.id+'-'+p];
+          if(b){const a=D.who[b.email]||{};doc.setFillColor(...tB);doc.roundedRect(x+1,y+1,cP-2,rh-2,1.2,1.2,'F');
+            doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(...ink);doc.text(fit(a.full_name||b.email,cP-7),x+3.5,y+4.7);
+            const sub=[a.role,a.full_name?b.email:''].filter(Boolean).join(' · ');
+            if(sub){doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);doc.text(fit(sub,cP-7),x+3.5,y+8.5)}
+          }else{doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...soft);doc.text('Free',x+3.5,y+6.5)}
+        }
+        doc.setDrawColor(...line);doc.setLineWidth(0.25);doc.line(M,y+rh,W-M,y+rh);for(let q=0;q<D.P;q++){const vx=M+cT+q*cP;doc.line(vx,y,vx,y+rh)}y+=rh;
+      });
+            doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);
+      doc.text('Prepared by WTS Energy for International Maritime Industries (IMI) · All times Malaysia time (GMT+8)',M,H-7);
+      doc.text(T('Generated '+made+' · Page '+(di+1)+' of '+D.days.length),W-M,H-7,{align:'right'});
+    });
+    doc.save('IMI-interview-schedule.pdf');toast('PDF downloaded');
+  }catch(e){toast('Could not create the PDF. Check your connection and try again.',true)}
+  finally{btn.disabled=false;btn.textContent='Download schedule (PDF)'}
 }
 
 /* ---------------- Routing ---------------- */
