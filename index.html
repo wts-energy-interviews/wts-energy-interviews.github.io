@@ -158,14 +158,14 @@ function signIn(mode,msg,val,admMode){
   stopTimer();stopA();showBar(false);closeDlg();$('#toast').hidden=true;
   const wts=mode==='wts';
   $('#hero').innerHTML=heroCand;$('#foot').hidden=false;
-  const tabs=`<div class="who" role="group" aria-label="Sign in as"><button type="button" data-m="cand" aria-pressed="${!wts}">Candidate</button><button type="button" data-m="wts" aria-pressed="${wts}">WTS Energy team</button></div>`;
+  const tabs=`<div class="who" role="group" aria-label="Sign in as"><button type="button" data-m="cand" aria-pressed="${!wts}">Candidate</button><button type="button" data-m="wts" aria-pressed="${wts}">WTS Energy</button></div>`;
   if(wts){const am=!!admMode;A.adm=am;
     app.innerHTML=tabs+(am?`<form id="wf" novalidate><h2>Admin sign-in</h2><p class="muted">Enter the admin passcode to manage approved emails, bookings and settings.</p>
     <label class="lbl" for="ap">Admin passcode</label><div class="row"><input id="ap" type="password" autocomplete="current-password"><button class="btn navy" id="ab">Sign in</button></div>`
-    :`<form id="wf" novalidate><h2>WTS Energy team sign-in</h2><p class="muted">View-only overview of every interview day, time and panel, and who is booked into each. Sign in with your WTS Energy email and the team password.</p>
-    <label class="lbl" for="we">WTS Energy email</label><input id="we" type="email" autocomplete="username" inputmode="email" placeholder="name@wtsenergy.com" value="${esc(val||'')}">
-    <label class="lbl" for="ap">Team password</label><div class="row"><input id="ap" type="password" autocomplete="current-password"><button class="btn navy" id="ab">Sign in</button></div>`)
-    +`<p class="err">${esc(msg||'')}</p><p class="small" style="margin:4px 0 0"><button class="link" id="swa" type="button">${am?'WTS Energy team member? Sign in with your email':'Admin sign-in'}</button></p></form>`;
+    :`<form id="wf" novalidate><h2>WTS Energy sign-in</h2><p class="muted">View-only overview of every interview day, time and panel, and who is booked into each. Sign in with your WTS Energy login and password.</p>
+    <label class="lbl" for="we">Login</label><input id="we" type="email" autocomplete="username" inputmode="email" placeholder="name@wtsenergy.com" value="${esc(val||'')}">
+    <label class="lbl" for="ap">Password</label><div class="row"><input id="ap" type="password" autocomplete="current-password"><button class="btn navy" id="ab">Sign in</button></div>`)
+    +`<p class="err">${esc(msg||'')}</p><p class="small" style="margin:4px 0 0"><button class="link" id="swa" type="button">${am?'WTS Energy team? Sign in with your login':'Admin sign-in'}</button></p></form>`;
   }else{
     app.innerHTML=tabs+`<form id="ef" novalidate><h2>Candidate sign-in</h2><p class="muted">Use the email address your WTS Energy recruiter contacted you on. Only approved email addresses can book. Sign in again at any time to view or change your interview time.</p>
     <label class="lbl" for="em">Email address</label><div class="row"><input id="em" type="email" autocomplete="email" inputmode="email" placeholder="name@example.com" value="${esc(val||'')}"><button class="btn" id="eb">Continue</button></div>
@@ -176,7 +176,7 @@ function signIn(mode,msg,val,admMode){
     $('#swa').onclick=()=>signIn('wts','','',!A.adm);
     $('#wf').addEventListener('submit',async e=>{e.preventDefault();let v;
       if(A.adm){v=ap.value.trim();if(!v)return}
-      else{const em=we.value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){toast('Enter your WTS Energy email address.',true);return}if(!ap.value){toast('Enter the team password.',true);return}v=em+'|'+ap.value}
+      else{const em=we.value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){toast('Enter your login (your WTS Energy email address).',true);return}if(!ap.value){toast('Enter the password.',true);return}v=em+'|'+ap.value}
       A.pass=v;$('#ab').disabled=true;$('#ab').textContent='Checking…';await load(false)});
     return}
   const f=$('#ef'),em=$('#em');em.focus();
@@ -269,7 +269,7 @@ function adminLogin(msg){signIn('wts',msg)}
 function stopA(){clearInterval(A.timer);A.timer=null}
 async function load(silent){
   try{const r=await rpc('iv_admin_data',{p_pass:A.pass});
-    if(!r.ok){try{sessionStorage.removeItem('iv_admin')}catch(e){}const had=A.pass,wasAdm=A.adm;A.pass='';A.role='';signIn('wts',had?(wasAdm?'That passcode is not right.':'Email or password not recognised. Check both, or ask the admin to add your email.'):'',had&&!wasAdm?had.split('|')[0]:'',wasAdm);return}
+    if(!r.ok){try{sessionStorage.removeItem('iv_admin')}catch(e){}const had=A.pass,wasAdm=A.adm;A.pass='';A.role='';signIn('wts',had?(wasAdm?'That passcode is not right.':'Login or password not recognised. Check both, or ask the admin to add you.'):'',had&&!wasAdm?had.split('|')[0]:'',wasAdm);return}
     try{sessionStorage.setItem('iv_admin',A.pass)}catch(e){}
     A.role=r.role;$('#foot').hidden=true;A.D=r;index();if(!A.day)A.day=r.days[0]&&r.days[0].day;adminRender();
     if(!A.timer)A.timer=setInterval(()=>{const a=document.activeElement;if(document.visibilityState==='visible'&&!dlg.open&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))load(true)},30000);
@@ -283,7 +283,7 @@ function adminRender(){
   if(!adm&&A.tab==='settings')A.tab='schedule';
   $('#hero').innerHTML=`<h1>${adm?'Interview allocation':'Interview overview'}</h1><p>IMI Malaysia interviews · ${D.days.length} days · ${D.slots.length} times · ${D.P} panels · ${cap} places. Candidate bookings are <b style="color:#FCA400">${D.config.open?'open':'closed'}</b>.</p>`;
   const tabs=adm?[['schedule','Schedule'],['people','Approved emails ('+D.allowed.length+')'],['log','Activity'],['settings','Settings']]:[['schedule','Schedule'],['people','Candidates ('+D.allowed.length+')'],['log','Activity']];
-  app.innerHTML=`<div class="ahead"><h2 style="margin:0">${adm?'Admin':'WTS Energy team'} ${adm?'':'<span class="pill no" style="vertical-align:middle;margin-left:6px">View only</span>'}</h2><div class="actions" style="margin:0"><button class="btn sm ghost" id="rf" type="button">Refresh</button><button class="btn sm navy" id="pdf" type="button">Download schedule (PDF)</button><button class="btn sm ghost" id="lo" type="button">Sign out</button></div></div>
+  app.innerHTML=`<div class="ahead"><h2 style="margin:0">${adm?'Admin':'WTS Energy'} ${adm?'':'<span class="pill no" style="vertical-align:middle;margin-left:6px">View only</span>'}</h2><div class="actions" style="margin:0"><button class="btn sm ghost" id="rf" type="button">Refresh</button><button class="btn sm navy" id="pdf" type="button">Download schedule (PDF)</button><button class="btn sm ghost" id="lo" type="button">Sign out</button></div></div>
   <div class="stats"><div class="stat"><b>${D.allowed.length}</b><span>Approved candidates</span></div><div class="stat hi"><b>${booked}</b><span>Booked</span></div><div class="stat"><b>${D.allowed.length-booked}</b><span>Approved, not yet booked</span></div><div class="stat"><b>${cap-booked}</b><span>Places left of ${cap}</span></div></div>
   <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button class="tab" role="tab" type="button" data-t="${k}" aria-selected="${A.tab===k}">${esc(l)}</button>`).join('')}</div><div id="tb"></div>`;
   $('#rf').onclick=()=>load(false).then(()=>toast('Updated'));
@@ -363,12 +363,12 @@ function tLog(){
 }
 function tSettings(){
   const D=A.D,link=location.href.split('#')[0];
-  $('#tb').innerHTML=`<div class="panel"><h3>Candidate link</h3><p class="muted small" style="margin:0 0 10px">Send this link to approved candidates. WTS Energy team members use the same link, choose "WTS Energy team" and sign in with their email and the team password.</p><div class="row"><input type="text" id="lk" readonly value="${esc(link)}"><button class="btn sm navy" id="cpl" type="button">Copy link</button></div></div>
+  $('#tb').innerHTML=`<div class="panel"><h3>Candidate link</h3><p class="muted small" style="margin:0 0 10px">Send this link to approved candidates. WTS Energy team members use the same link, choose "WTS Energy" and sign in with their login (WTS email) and the password.</p><div class="row"><input type="text" id="lk" readonly value="${esc(link)}"><button class="btn sm navy" id="cpl" type="button">Copy link</button></div></div>
   <div class="panel"><h3>Bookings</h3><label class="switch"><input type="checkbox" id="op" ${D.config.open?'checked':''}> Candidates can book online</label>
   <label class="lbl" for="co" style="margin-top:6px">Online booking for a time closes this many hours before it starts</label><input id="co" type="number" min="0" max="168" value="${D.config.cutoff_hours}" style="max-width:140px"></div>
   <div class="panel"><h3>Venues</h3><p class="muted small" style="margin:0 0 6px">Shown to candidates when they choose a time and on their booking confirmation.</p>${D.days.map(d=>`<div style="margin-top:14px"><b>${esc(dayS(d.day))} · ${esc(d.location)}</b><div class="grid2" style="margin-top:6px"><input type="text" class="vn" data-d="${esc(d.day)}" placeholder="Venue name and address" value="${esc(d.venue)}"><input type="text" class="nt" data-d="${esc(d.day)}" placeholder="Note for candidates (optional)" value="${esc(d.note)}"></div></div>`).join('')}
   <div class="actions" style="margin:16px 0 0"><button class="btn navy" id="sv" type="button">Save settings</button></div></div>
-  <div class="panel"><h3>WTS Energy team (view only)</h3><p class="muted small" style="margin:0 0 6px">These people can choose "WTS Energy team", sign in with their email and the team password, and see the overview. They can't change anything.</p>
+  <div class="panel"><h3>WTS Energy team (view only)</h3><p class="muted small" style="margin:0 0 6px">These people can choose "WTS Energy", sign in with their login (WTS email) and the password, and see the overview. They can't change anything.</p>
   ${(D.team||[]).map(t=>`<div class="trow"><span><b>${esc(t.full_name||t.email)}</b>${t.full_name?` <span class="muted small">${esc(t.email)}</span>`:''}</span><button type="button" class="btn sm ghost trm" data-e="${esc(t.email)}">Remove</button></div>`).join('')||'<p class="muted small">No team members yet.</p>'}
   <label class="lbl" for="tta">Add team members: email, name (one per line)</label><textarea id="tta" style="min-height:80px" placeholder="name@wtsenergy.com, Full Name"></textarea><div class="actions" style="margin:10px 0 0"><button class="btn sm navy" id="tadd" type="button">Add team members</button></div>
   <label class="lbl">Change team password</label><div class="grid2"><input type="password" id="t1" placeholder="New team password (8+ characters)" autocomplete="new-password"><input type="password" id="t2" placeholder="Repeat new team password" autocomplete="new-password"></div><div class="actions" style="margin:12px 0 0"><button class="btn sm ghost" id="tc" type="button">Change team password</button></div></div>
