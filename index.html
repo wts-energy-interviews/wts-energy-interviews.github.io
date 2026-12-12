@@ -199,16 +199,16 @@ function candRender(){
   if(!C.timer)C.timer=setInterval(refresh,30000);
 }
 async function refresh(){if(C.busy||dlg.open)return;try{const r=await rpc('iv_session',{p_email:C.email});if(r.ok){C.s=r;candRender()}}catch(e){}}
-function dayInfo(d){const sl=(C.s.slots||[]).filter(x=>x.day===d.day);const places=sl.reduce((n,x)=>n+(x.bookable?x.free:0),0);return{sl,places,any:sl.some(x=>x.bookable)}}
+function dayInfo(d){const sl=(C.s.slots||[]).filter(x=>x.day===d.day);const places=sl.filter(x=>x.bookable&&x.free>0&&!(C.s.booking&&C.s.booking.slot_id===x.id)).length;return{sl,places,any:sl.some(x=>x.bookable)}}
 function candPick(){
   const s=C.s,days=s.days||[],chg=!!(C.changing&&s.booking);
   if(!C.day||!days.find(d=>d.day===C.day)){const f=days.find(d=>dayInfo(d).places>0)||days[0];C.day=f&&f.day}
   const mine=id=>!!(s.booking&&s.booking.slot_id===id);
   if(C.sel){const x=(s.slots||[]).find(x=>x.id===C.sel);if(!x||!x.bookable||x.free<1||mine(x.id))C.sel=null}
   const cur=days.find(d=>d.day===C.day),info=dayInfo(cur);
-  const chip=d=>{const i=dayInfo(d);return`<button type="button" class="day" data-day="${esc(d.day)}" aria-pressed="${d.day===C.day}"><span class="d">${esc(dayS(d.day))}</span><span class="l">${esc(d.location)}</span><span class="n${i.places?'':' z'}">${i.places?i.places+(i.places===1?' place':' places')+' left':(i.any?'Fully booked':'Closed')}</span></button>`};
-  const btn=x=>{const me=mine(x.id);const ok=!me&&x.bookable&&x.free>0;const lab=me?'Your current time':!x.bookable?'Closed':x.free<1?'Full':x.free===1?'1 place left':x.free+' places left';
-    return`<button type="button" class="slot${me?' mine':''}" data-id="${x.id}" aria-pressed="${C.sel===x.id}" ${ok?'':'disabled'}><span class="t">${esc(tm(x.start_at))} – ${esc(tm(x.end_at))}</span><span class="f${x.free===1&&!me?' low':''}">${esc(lab)}</span></button>`};
+  const chip=d=>{const i=dayInfo(d);return`<button type="button" class="day" data-day="${esc(d.day)}" aria-pressed="${d.day===C.day}"><span class="d">${esc(dayS(d.day))}</span><span class="l">${esc(d.location)}</span><span class="n${i.places?'':' z'}">${i.places?i.places+(i.places===1?' time':' times')+' available':(i.any?'Fully booked':'Closed')}</span></button>`};
+  const btn=x=>{const me=mine(x.id);const ok=!me&&x.bookable&&x.free>0;const lab=me?'Your current time':!x.bookable?'Closed':x.free<1?'Full':'Available';
+    return`<button type="button" class="slot${me?' mine':''}" data-id="${x.id}" aria-pressed="${C.sel===x.id}" ${ok?'':'disabled'}><span class="t">${esc(tm(x.start_at))} – ${esc(tm(x.end_at))}</span><span class="f">${esc(lab)}</span></button>`};
   const am=info.sl.filter(x=>isAM(x.start_at)),pm=info.sl.filter(x=>!isAM(x.start_at));
   app.innerHTML=`<h2>${chg?'Choose a new interview time':(s.name?'Hello '+esc(s.name.split(' ')[0])+', choose':'Choose')+' one interview time'}</h2>
   <p class="muted small">Signed in as ${esc(s.email)} · <button class="link" id="out" type="button">Use a different email</button></p>
@@ -277,7 +277,11 @@ async function load(silent){
 }
 function index(){const D=A.D;D.P=D.config.panels;D.slot={};D.slots.forEach(s=>D.slot[s.id]=s);D.dayBy={};D.days.forEach(d=>D.dayBy[d.day]=d);D.bk={};D.cell={};D.bookings.forEach(b=>{D.bk[b.email]=b;D.cell[b.slot_id+'-'+b.panel]=b});D.who={};D.allowed.forEach(a=>D.who[a.email]=a)}
 const nm=e=>{const a=A.D.who[e];return a&&a.full_name?a.full_name:e};
-const where=b=>{const s=A.D.slot[b.slot_id],d=A.D.dayBy[s.day];return`${dayS(s.day)} · ${tm(s.start_at)} · ${short(d.location)} · P${b.panel}`};
+const LEVELS=[['engineer','Engineer'],['senior_engineer','Senior Engineer'],['senior_project_engineer','Senior Project Engineer'],['superintendent','Superintendent'],['division_head','Division Head'],['project_manager','Project Manager']];
+const lvName=k=>(LEVELS.find(x=>x[0]===k)||[,'–'])[1];
+const pn=p=>((A.D&&A.D.config.panel_names)||[])[p-1]||('Panel '+p);
+const pl=p=>'Panel '+p+' · '+pn(p);
+const where=b=>{const s=A.D.slot[b.slot_id],d=A.D.dayBy[s.day];return`${dayS(s.day)} · ${tm(s.start_at)} · ${short(d.location)} · ${pn(b.panel)}`};
 function adminRender(){
   const D=A.D,booked=D.bookings.length,cap=D.slots.length*D.P,adm=A.role==='admin';
   if(!adm&&A.tab==='settings')A.tab='schedule';
@@ -298,15 +302,15 @@ function tSched(){
   const sl=D.slots.filter(s=>s.day===A.day);let rows='',lunch=false;
   sl.forEach(s=>{if(!isAM(s.start_at)&&!lunch){lunch=true;rows+=`<tr class="lunch"><td colspan="${D.P+1}">Lunch break · 1:00 pm – 2:00 pm</td></tr>`}
     let tds='';for(let p=1;p<=D.P;p++){const b=D.cell[s.id+'-'+p];const a=b&&D.who[b.email];
-      const inner=b?`<span class="nm">${esc(nm(b.email))}</span><span class="rl">${esc(a&&a.role?a.role:(a&&a.full_name?b.email:''))}${b.by_admin&&adm?' · placed by admin':''}</span>`:(adm?'Free · place someone':'Free');
+      const inner=b?`<span class="nm">${esc(nm(b.email))}</span><span class="rl">${esc(a&&a.role?a.role:'')}${b.by_admin&&adm?' · placed by admin':''}</span>`:(adm?'Free · place someone':'Free');
       tds+=adm?`<td><button type="button" class="cellbtn${b?' full':''}" data-s="${s.id}" data-p="${p}">${inner}</button></td>`:`<td><div class="cellbtn ro${b?' full':''}">${inner}</div></td>`}
     rows+=`<tr><td class="tm">${esc(tm(s.start_at))}<br><span class="muted small" style="font-weight:500">to ${esc(tm(s.end_at))}</span></td>${tds}</tr>`});
-  tb.innerHTML=`<div class="days" style="margin-top:0">${chips}</div><div class="scroll"><table><thead><tr><th>Time</th>${Array.from({length:D.P},(_,i)=>`<th>Panel ${i+1}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><p class="muted small">${adm?'Click a booked cell to move or cancel it. Click a free cell to place an approved candidate there.':'View only. To move or cancel a booking, contact the admin.'}</p>`;
+  tb.innerHTML=`<div class="days" style="margin-top:0">${chips}</div><div class="scroll"><table><thead><tr><th>Time</th>${Array.from({length:D.P},(_,i)=>`<th>${esc(pl(i+1))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><p class="muted small">${adm?'Click a booked cell to move or cancel it. Click a free cell to place an approved candidate there.':'View only. To move or cancel a booking, contact the admin.'}</p>`;
   tb.querySelectorAll('.day').forEach(b=>b.onclick=()=>{A.day=b.dataset.day;tSched()});
   if(adm)tb.querySelectorAll('button.cellbtn').forEach(b=>b.onclick=()=>cellDlg(+b.dataset.s,+b.dataset.p));
 }
 function slotOptions(sel){const D=A.D;return D.days.map(d=>`<optgroup label="${esc(dayS(d.day)+' · '+d.location)}">${D.slots.filter(s=>s.day===d.day).map(s=>{const n=D.bookings.filter(b=>b.slot_id===s.id).length;return`<option value="${s.id}" ${s.id===sel?'selected':''}>${esc(dayS(s.day)+' '+tm(s.start_at))} (${D.P-n} free)</option>`}).join('')}</optgroup>`).join('')}
-function panelOptions(sel){let o='<option value="">First free panel</option>';for(let p=1;p<=A.D.P;p++)o+=`<option value="${p}" ${p===sel?'selected':''}>Panel ${p}</option>`;return o}
+function panelOptions(sel){let o='<option value="">First free panel</option>';for(let p=1;p<=A.D.P;p++)o+=`<option value="${p}" ${p===sel?'selected':''}>${esc(pl(p))}</option>`;return o}
 const AERR={taken:'That panel is already taken at that time.',full:'That time is full on every panel.',not_allowed:'That email is not on the approved list.',no_slot:'That time no longer exists.',bad_panel:'Invalid panel.',bad_pass:'Your session has expired. Sign in again.'};
 async function assign(email,slot,panel){
   const r=await rpc('iv_admin_assign',{p_pass:A.pass,p_email:email,p_slot_id:slot,p_panel:panel});
@@ -315,9 +319,9 @@ async function assign(email,slot,panel){
 }
 function cellDlg(sid,p){
   const D=A.D,s=D.slot[sid],d=D.dayBy[s.day],b=D.cell[sid+'-'+p];
-  const head=`<p class="muted small" style="margin:0 0 4px">${esc(dayL(s.day))} · ${esc(d.location)}</p><h2>${esc(tm(s.start_at))} – ${esc(tm(s.end_at))} · Panel ${p}</h2>`;
+  const head=`<p class="muted small" style="margin:0 0 4px">${esc(dayL(s.day))} · ${esc(d.location)}</p><h2>${esc(tm(s.start_at))} – ${esc(tm(s.end_at))} · ${esc(pl(p))}</h2>`;
   if(b){const a=D.who[b.email]||{};
-    openDlg(`${head}<p style="margin:12px 0 0"><b>${esc(a.full_name||b.email)}</b><br><span class="muted small">${esc(b.email)}${a.role?' · '+esc(a.role):''}</span></p>
+    openDlg(`${head}<p style="margin:12px 0 0"><b>${esc(a.full_name||b.email)}</b><br><span class="muted small">${esc(a.role||'')}${a.level?' · Level: '+esc(lvName(a.level)):''}<br>${esc(b.email)}</span></p>
     <label for="ms">Move to time</label><select id="ms">${slotOptions(sid)}</select><label for="mp">Panel</label><select id="mp">${panelOptions(p)}</select>
     <div class="actions"><button class="btn sm danger" id="cx" type="button">Cancel booking</button><span style="flex:1"></span><button class="btn sm ghost" id="cl" type="button">Close</button><button class="btn sm navy" id="mv" type="button">Move</button></div>
     <p class="muted small" style="margin:12px 0 0">Cancelling frees the place and lets this candidate choose a new time themselves.</p>`);
@@ -326,7 +330,7 @@ function cellDlg(sid,p){
     const cx=$('#cx');cx.onclick=async()=>{if(!cx.dataset.sure){cx.dataset.sure=1;cx.textContent='Yes, cancel it';return}cx.disabled=true;if(await assign(b.email,null,null)){closeDlg();toast('Booking cancelled');await load(true)}};
   }else{
     const free=D.allowed.filter(a=>!D.bk[a.email]).sort((x,y)=>(x.full_name||x.email).localeCompare(y.full_name||y.email));
-    openDlg(`${head}${free.length?`<label for="pc">Place an approved candidate who hasn't booked</label><select id="pc">${free.map(a=>`<option value="${esc(a.email)}">${esc(a.full_name?a.full_name+' · '+a.email:a.email)}</option>`).join('')}</select>`:`<p class="muted">Everyone on the approved list already has a booking. Add more emails under Approved emails.</p>`}
+    openDlg(`${head}${free.length?`<label for="pc">Place an approved candidate who hasn't booked</label><select id="pc">${free.map(a=>`<option value="${esc(a.email)}">${esc((a.full_name||a.email)+' · '+lvName(a.level))}</option>`).join('')}</select>`:`<p class="muted">Everyone on the approved list already has a booking. Add more emails under Approved emails.</p>`}
     <div class="actions"><button class="btn sm ghost" id="cl" type="button">Close</button>${free.length?'<button class="btn sm navy" id="pl" type="button">Place here</button>':''}</div>`);
     $('#cl').onclick=closeDlg;
     if(free.length)$('#pl').onclick=async()=>{$('#pl').disabled=true;if(await assign($('#pc').value,sid,p)){closeDlg();toast('Candidate placed');await load(true)}else $('#pl').disabled=false};
@@ -335,7 +339,7 @@ function cellDlg(sid,p){
 function parseRows(txt){const rows=[],bad=[];txt.split(/\r?\n/).forEach(l=>{if(!l.trim())return;const parts=l.split(/\t|,|;/).map(x=>x.trim().replace(/^"|"$/g,''));const i=parts.findIndex(x=>x.includes('@'));if(i<0){bad.push(l.trim());return}const rest=parts.filter((x,j)=>j!==i&&x);rows.push({email:parts[i],full_name:rest[0]||'',role:rest.slice(1).join(', ')})});return{rows,bad}}
 function tPeople(){
   const D=A.D,tb=$('#tb'),adm=A.role==='admin';
-  tb.innerHTML=(adm?`<div class="panel"><h3>Approve emails</h3><p class="muted small" style="margin:0 0 10px">One person per line: email, name, role. Name and role are optional. You can paste straight from Excel. Adding an email that is already approved just updates the name and role.</p>
+  tb.innerHTML=(adm?`<div class="panel"><h3>Approve emails</h3><p class="muted small" style="margin:0 0 10px">One person per line: email, name, vacancy. Name and vacancy are optional. The level (which panel they go to) is set from the vacancy and can be changed in the list. You can paste straight from Excel. Adding an email that is already approved just updates the name and role.</p>
   <textarea id="ta" placeholder="ahmad.razak@gmail.com, Ahmad Razak, Piping Supervisor&#10;siti.n@yahoo.com, Siti Nur, QC Inspector&#10;lim.kh@outlook.com"></textarea><div class="actions" style="margin:12px 0 0"><button class="btn navy" id="add" type="button">Approve these emails</button><span class="muted small" id="addm" style="align-self:center"></span></div></div>`:'')+`
   <div class="tools"><input id="q" type="text" placeholder="Search name, email or role" value="${esc(A.q)}"><div class="seg" role="group" aria-label="Filter">${[['all','All'],['yes','Booked'],['no','Not booked']].map(([k,l])=>`<button type="button" data-f="${k}" aria-pressed="${A.f===k}">${l}</button>`).join('')}</div><button class="btn sm ghost" id="cp" type="button">Copy not-booked emails</button></div><div id="list"></div>`;
   if(adm)$('#add').onclick=async()=>{const{rows,bad}=parseRows($('#ta').value);if(!rows.length){$('#addm').textContent='No email addresses found.';return}
@@ -351,8 +355,9 @@ function list(){
   const D=A.D,q=A.q.toLowerCase(),adm=A.role==='admin';
   const rows=D.allowed.filter(a=>{const b=D.bk[a.email];if(A.f==='yes'&&!b)return false;if(A.f==='no'&&b)return false;return!q||(a.email+' '+a.full_name+' '+a.role).toLowerCase().includes(q)})
     .sort((x,y)=>{const bx=D.bk[x.email],by=D.bk[y.email];if(!!bx!==!!by)return bx?-1:1;if(bx)return D.slot[bx.slot_id].start_at.localeCompare(D.slot[by.slot_id].start_at)||bx.panel-by.panel;return(x.full_name||x.email).localeCompare(y.full_name||y.email)});
-  $('#list').innerHTML=rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Interview</th><th></th></tr></thead><tbody>${rows.map(a=>{const b=D.bk[a.email];return`<tr><td>${esc(a.full_name||'–')}</td><td style="overflow-wrap:anywhere">${esc(a.email)}</td><td>${esc(a.role||'–')}</td><td>${b?(adm?`<button type="button" class="link mg" data-e="${esc(a.email)}"><span class="pill ok">${esc(where(b))}</span></button>`:`<span class="pill ok">${esc(where(b))}</span>`):'<span class="pill no">Not booked</span>'}</td><td style="text-align:right">${adm?`<button type="button" class="btn sm ghost rm" data-e="${esc(a.email)}">Remove</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`
+  $('#list').innerHTML=rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Email</th><th>Vacancy</th><th>Level</th><th>Interview</th><th></th></tr></thead><tbody>${rows.map(a=>{const b=D.bk[a.email];return`<tr><td>${esc(a.full_name||'–')}</td><td style="overflow-wrap:anywhere">${esc(a.email)}</td><td>${esc(a.role||'–')}</td><td>${adm?`<select class="lv" data-e="${esc(a.email)}" aria-label="Level">${LEVELS.map(([k,l])=>`<option value="${k}" ${a.level===k?'selected':''}>${l}</option>`).join('')}</select>`:esc(lvName(a.level))}</td><td>${b?(adm?`<button type="button" class="link mg" data-e="${esc(a.email)}"><span class="pill ok">${esc(where(b))}</span></button>`:`<span class="pill ok">${esc(where(b))}</span>`):'<span class="pill no">Not booked</span>'}</td><td style="text-align:right">${adm?`<button type="button" class="btn sm ghost rm" data-e="${esc(a.email)}">Remove</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`
     :`<p class="muted">${D.allowed.length?'No one matches.':(adm?'No approved emails yet. Paste your candidate list above to open bookings for them.':'No approved candidates yet.')}</p>`;
+  $('#list').querySelectorAll('select.lv').forEach(s=>s.onchange=async()=>{s.disabled=true;try{const r=await rpc('iv_admin_set_level',{p_pass:A.pass,p_email:s.dataset.e,p_level:s.value});if(r.ok){toast('Level updated');const a=D.who[s.dataset.e];if(a)a.level=s.value}else toast(AERR[r.error]||'Could not save.',true)}catch(e){toast('Could not connect.',true)}s.disabled=false});
   $('#list').querySelectorAll('.mg').forEach(b=>b.onclick=()=>{const x=D.bk[b.dataset.e];cellDlg(x.slot_id,x.panel)});
   $('#list').querySelectorAll('.rm').forEach(b=>b.onclick=async()=>{const e=b.dataset.e;if(!b.dataset.sure){b.dataset.sure=1;b.textContent=D.bk[e]?'Remove + cancel booking':'Confirm remove';b.classList.add('danger');return}
     b.disabled=true;try{const r=await rpc('iv_admin_remove',{p_pass:A.pass,p_email:e});if(r.ok){toast('Removed '+e);await load(true)}else toast(AERR[r.error]||'Could not remove.',true)}catch(err){toast('Could not connect.',true)}});
@@ -364,6 +369,9 @@ function tLog(){
 function tSettings(){
   const D=A.D,link=location.href.split('#')[0];
   $('#tb').innerHTML=`<div class="panel"><h3>Candidate link</h3><p class="muted small" style="margin:0 0 10px">Send this link to approved candidates. WTS Energy team members use the same link, choose "WTS Energy" and sign in with their login (WTS email) and the password.</p><div class="row"><input type="text" id="lk" readonly value="${esc(link)}"><button class="btn sm navy" id="cpl" type="button">Copy link</button></div></div>
+  <div class="panel"><h3>Panel rules</h3><p class="muted small" style="margin:0 0 6px">Which panels each candidate level can book. When the open panels are fully booked in a city, the next panel in the order opens there automatically. Candidates never see panel names.</p>
+  ${LEVELS.map(([k,l])=>{const r=(D.config.rules||{})[k];if(!r)return'';const ch=r.chain||[];return`<div class="trow"><span><b>${esc(l)}</b> <span class="muted small">${esc(ch.map(pn).join(' → '))}</span></span><select class="ru" data-k="${k}" style="max-width:420px">${ch.map((_,i)=>{const n=i+1;return`<option value="${n}" ${(r.open||1)===n?'selected':''}>${esc(ch.slice(0,n).map(pn).join(' + ')+(n<ch.length?' (then '+ch.slice(n).map(pn).join(' → ')+' when full)':''))}</option>`}).join('')}</select></div>`}).join('')}
+  <div class="actions" style="margin:12px 0 0"><button class="btn sm navy" id="svr" type="button">Save panel rules</button></div></div>
   <div class="panel"><h3>Bookings</h3><label class="switch"><input type="checkbox" id="op" ${D.config.open?'checked':''}> Candidates can book online</label>
   <label class="lbl" for="co" style="margin-top:6px">Online booking for a time closes this many hours before it starts</label><input id="co" type="number" min="0" max="168" value="${D.config.cutoff_hours}" style="max-width:140px"></div>
   <div class="panel"><h3>Venues</h3><p class="muted small" style="margin:0 0 6px">Shown to candidates when they choose a time and on their booking confirmation.</p>${D.days.map(d=>`<div style="margin-top:14px"><b>${esc(dayS(d.day))} · ${esc(d.location)}</b><div class="grid2" style="margin-top:6px"><input type="text" class="vn" data-d="${esc(d.day)}" placeholder="Venue name and address" value="${esc(d.venue)}"><input type="text" class="nt" data-d="${esc(d.day)}" placeholder="Note for candidates (optional)" value="${esc(d.note)}"></div></div>`).join('')}
@@ -379,6 +387,8 @@ function tSettings(){
     try{const r=await rpc('iv_admin_settings',{p_pass:A.pass,p_open:$('#op').checked,p_cutoff:co,p_days:days});if(r.ok){toast('Settings saved');await load(true)}else{toast(AERR[r.error]||'Could not save.',true);$('#sv').disabled=false}}catch(e){toast('Could not connect.',true);$('#sv').disabled=false}};
   $('#tc').onclick=async()=>{const a=$('#t1').value,b=$('#t2').value;if(a.length<8){toast('Use at least 8 characters.',true);return}if(a!==b){toast('The two passwords do not match.',true);return}
     try{const r=await rpc('iv_admin_set_team_code',{p_pass:A.pass,p_new:a});if(r.ok){toast('Team password changed');$('#t1').value=$('#t2').value=''}else toast(AERR[r.error]||'Could not change the password.',true)}catch(e){toast('Could not connect.',true)}};
+  $('#svr').onclick=async()=>{const o={};document.querySelectorAll('select.ru').forEach(s=>o[s.dataset.k]=+s.value);$('#svr').disabled=true;
+    try{const r=await rpc('iv_admin_set_rules',{p_pass:A.pass,p_open:o});if(r.ok){toast('Panel rules saved');await load(true)}else{toast(AERR[r.error]||'Could not save.',true);$('#svr').disabled=false}}catch(e){toast('Could not connect.',true);$('#svr').disabled=false}};
   $('#tadd').onclick=async()=>{const{rows}=parseRows($('#tta').value);if(!rows.length){toast('No email addresses found.',true);return}$('#tadd').disabled=true;
     try{const r=await rpc('iv_admin_team_add',{p_pass:A.pass,p_rows:rows.map(x=>({email:x.email,full_name:x.full_name}))});if(r.ok){toast(r.saved+' team member'+(r.saved===1?'':'s')+' saved');await load(true)}else{toast(AERR[r.error]||'Could not save.',true);$('#tadd').disabled=false}}catch(e){toast('Could not connect.',true);$('#tadd').disabled=false}};
   document.querySelectorAll('.trm').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirm remove';b.classList.add('danger');return}b.disabled=true;
@@ -421,7 +431,7 @@ async function pdfSchedule(){
       const top=M+41,tw=W-2*M,cT=34,cP=(tw-cT)/D.P,hH=8,rh=10.6;
       doc.setFillColor(...navy);doc.rect(M,top,tw,hH,'F');
       doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(255,255,255);
-      doc.text('Time',M+3,top+5.4);for(let p=1;p<=D.P;p++)doc.text('Panel '+p,M+cT+(p-1)*cP+3.5,top+5.4);
+      doc.text('Time',M+3,top+5.4);for(let p=1;p<=D.P;p++)doc.text(T(pl(p)),M+cT+(p-1)*cP+3.5,top+5.4);
       let y=top+hH,lunch=false;
       sl.forEach(s=>{
         if(!isAM(s.start_at)&&!lunch){lunch=true;doc.setFillColor(...card);doc.rect(M,y,tw,6,'F');doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);doc.text('Lunch break · 1:00 pm – 2:00 pm',W/2,y+4.1,{align:'center'});y+=6}
@@ -430,7 +440,7 @@ async function pdfSchedule(){
         for(let p=1;p<=D.P;p++){const x=M+cT+(p-1)*cP,b=D.cell[s.id+'-'+p];
           if(b){const a=D.who[b.email]||{};doc.setFillColor(...tB);doc.roundedRect(x+1,y+1,cP-2,rh-2,1.2,1.2,'F');
             doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(...ink);doc.text(fit(a.full_name||b.email,cP-7),x+3.5,y+4.7);
-            const sub=[a.role,a.full_name?b.email:''].filter(Boolean).join(' · ');
+            const sub=a.role||'';
             if(sub){doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);doc.text(fit(sub,cP-7),x+3.5,y+8.5)}
           }else{doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...soft);doc.text('Free',x+3.5,y+6.5)}
         }
