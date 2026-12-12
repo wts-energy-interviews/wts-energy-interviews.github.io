@@ -80,6 +80,7 @@ body.barred{padding-bottom:110px}
 .tbody{padding:22px 24px}.kv{display:grid;grid-template-columns:130px 1fr;gap:8px 16px;margin:0}.kv dt{color:var(--grey);font-size:14px;padding-top:2px}.kv dd{margin:0;font-weight:600}
 @media(max-width:560px){.ticket{grid-template-columns:1fr}.stub{flex-direction:row;gap:12px;justify-content:flex-start;border-right:0;border-bottom:2px dashed rgba(42,34,0,.25);padding:16px 20px}.stub .dd{font-size:36px}.kv{grid-template-columns:1fr;gap:2px}.kv dd{margin-bottom:10px}}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.warn{color:var(--red);font-weight:700;border-left:4px solid var(--red);background:#FDF0EE;border-radius:0 10px 10px 0;padding:12px 16px;margin:0 0 18px}
 .spin{display:flex;align-items:center;gap:12px;color:var(--grey);padding:30px 0}.spin i{width:22px;height:22px;border-radius:50%;border:3px solid var(--lav);border-top-color:var(--navy);animation:r .8s linear infinite}@keyframes r{to{transform:rotate(1turn)}}
 .foot{padding-top:28px;padding-bottom:40px;color:var(--grey);font-size:14px}
 </style>
@@ -247,7 +248,7 @@ function ics(b){
   return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//WTS Energy//Interview booking//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT',
     'UID:iv-'+b.slot_id+'-'+C.email.replace(/[^a-z0-9]/gi,'')+'@wts-energy','DTSTAMP:'+z(new Date().toISOString()),'DTSTART:'+z(b.start_at),'DTEND:'+z(b.end_at),
     'SUMMARY:'+t('Interview – International Maritime Industries (IMI)'),'LOCATION:'+t(where),
-    'DESCRIPTION:'+t('Face-to-face interview for International Maritime Industries (IMI), arranged by WTS Energy. '+(b.note||'')),'END:VEVENT','END:VCALENDAR'].join('\r\n');
+    'DESCRIPTION:'+t('Face-to-face interview for International Maritime Industries (IMI), arranged by WTS Energy. Please arrive on time. Your interview is a fixed 40-minute slot and cannot run over. Because the schedule is tightly planned, we cannot offer any flexibility if you arrive late. '+(b.note||'')),'END:VEVENT','END:VCALENDAR'].join('\r\n');
 }
 function candBooked(){
   stopTimer();showBar(false);const b=C.s.booking,s=C.s,d=dU(b.day);
@@ -255,6 +256,7 @@ function candBooked(){
   app.innerHTML=`<div class="okhead"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="22" fill="#E2F3EA"/><path d="M13 22.5l6 6 12-13" fill="none" stroke="#17845A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><div><h2>Your interview is booked</h2><p class="muted small" style="margin:0">${s.name?esc(s.name)+' · ':''}${esc(s.email)}</p></div></div>
   <div class="ticket"><div class="stub"><span class="wd">${esc(new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',weekday:'short'}).format(d))}</span><span class="dd">${d.getUTCDate()}</span><span class="mm">${esc(new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',month:'short',year:'numeric'}).format(d))}</span></div>
   <div class="tbody"><dl class="kv"><dt>Date</dt><dd>${esc(dayL(b.day))}</dd><dt>Time</dt><dd>${esc(tm(b.start_at))} – ${esc(tm(b.end_at))} (Malaysia time)</dd><dt>Location</dt><dd>${esc(b.location)}</dd><dt>Venue</dt><dd>${b.venue?esc(b.venue):'Your WTS Energy recruiter will send you the venue details.'}</dd>${b.note?`<dt>Notes</dt><dd>${esc(b.note)}</dd>`:''}<dt>Interview with</dt><dd>International Maritime Industries (IMI), arranged by WTS Energy</dd></dl></div></div>
+  <p class="warn">Please arrive on time. Your interview is a fixed 40-minute slot and cannot run over. Because the schedule is tightly planned, we cannot offer any flexibility if you arrive late.</p>
   <div class="actions"><button class="btn navy" id="ics" type="button">Add to calendar</button>${s.can_change?'<button class="btn ghost" id="chg" type="button">Change my time</button>':''}<button class="btn ghost" id="out" type="button">Sign out</button></div>
   <p class="muted small">${esc(note)}</p>`;
   $('#ics').onclick=()=>download('IMI-interview.ics',ics(b),'text/calendar');
