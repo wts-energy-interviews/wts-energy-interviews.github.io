@@ -163,7 +163,7 @@ function signIn(mode,msg,val,admMode){
   $('#hero').innerHTML=heroCand;$('#foot').hidden=false;
   const tabs=`<div class="who" role="group" aria-label="Sign in as"><button type="button" data-m="cand" aria-pressed="${!wts}">Candidate</button><button type="button" data-m="wts" aria-pressed="${wts}">WTS Energy</button></div>`;
   if(wts){
-    app.innerHTML=tabs+`<form id="wf" novalidate><h2>WTS Energy sign-in</h2><p class="muted">Overview of every interview day, time and panel, and who is booked into each. Sign in with your WTS Energy login and password. Admins use the admin password.</p>
+    app.innerHTML=tabs+`<form id="wf" novalidate><h2>WTS Energy sign-in</h2><p class="muted">Overview of every interview day, time and panel, and who is booked into each. Sign in with your WTS Energy login and password.</p>
     <label class="lbl" for="we">Login</label><input id="we" type="email" autocomplete="username" inputmode="email" placeholder="name@wtsenergy.com" value="${esc(val||'')}">
     <label class="lbl" for="ap">Password</label><div class="row"><input id="ap" type="password" autocomplete="current-password"><button class="btn navy" id="ab">Sign in</button></div><p class="err">${esc(msg||'')}</p></form>`;
   }else{
@@ -286,7 +286,7 @@ function adminRender(){
   if(!adm&&A.tab==='settings')A.tab='schedule';
   $('#hero').innerHTML=`<h1>Interview overview</h1><p>IMI Malaysia interviews · ${D.days.length} days · ${D.slots.length} times · ${D.P} panels · ${cap} places. Candidate bookings are <b style="color:#FCA400">${D.config.open?'open':'closed'}</b>.</p>`;
   const tabs=adm?[['schedule','Schedule'],['people','Approved emails ('+D.allowed.length+')'],['log','Activity'],['settings','Settings']]:[['schedule','Schedule'],['people','Candidates ('+D.allowed.length+')'],['log','Activity']];
-  app.innerHTML=`<div class="ahead"><h2 style="margin:0">WTS Energy <span class="pill ${adm?'ok':'no'}" style="vertical-align:middle;margin-left:6px">${adm?'Admin':'View only'}</span></h2><div class="actions" style="margin:0"><button class="btn sm ghost" id="rf" type="button">Refresh</button><button class="btn sm navy" id="pdf" type="button">Download schedule (PDF)</button><button class="btn sm ghost" id="lo" type="button">Sign out</button></div></div>
+  app.innerHTML=`<div class="ahead"><h2 style="margin:0">WTS Energy <span class="pill ${A.role==='viewer'?'no':'ok'}" style="vertical-align:middle;margin-left:6px">${adm?'Admin':A.role==='mover'?'Panel moves':'View only'}</span></h2><div class="actions" style="margin:0"><button class="btn sm ghost" id="rf" type="button">Refresh</button><button class="btn sm navy" id="pdf" type="button">Download schedule (PDF)</button><button class="btn sm ghost" id="lo" type="button">Sign out</button></div></div>
   <div class="stats">${[['all',D.allowed.length,'Approved candidates',''],['yes',booked,'Booked',' hi'],['no',D.allowed.length-booked,'Approved, not yet booked','']].map(([f,n,l,c])=>`<button type="button" class="stat${c}${A.tab==='people'&&A.f===f?' on':''}" data-go="${f}"><b>${n}</b><span>${l}</span><i>View list →</i></button>`).join('')}<button type="button" class="stat${A.tab==='schedule'?' on':''}" data-go="sched"><b>${cap-booked}</b><span>Places left of ${cap}</span><i>View schedule →</i></button></div>
   <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button class="tab" role="tab" type="button" data-t="${k}" aria-selected="${A.tab===k}">${esc(l)}</button>`).join('')}</div><div id="tb"></div>`;
   $('#rf').onclick=()=>load(false).then(()=>toast('Updated'));
@@ -297,20 +297,21 @@ function adminRender(){
   ({schedule:tSched,people:tPeople,log:tLog,settings:tSettings})[A.tab]();
 }
 function tSched(){
-  const D=A.D,tb=$('#tb'),adm=A.role==='admin';
+  const D=A.D,tb=$('#tb'),adm=A.role==='admin',mov=adm||A.role==='mover';
   const chips=D.days.map(d=>{const n=D.bookings.filter(b=>D.slot[b.slot_id].day===d.day).length;return`<button type="button" class="day" data-day="${esc(d.day)}" aria-pressed="${d.day===A.day}"><span class="d">${esc(dayS(d.day))}</span><span class="l">${esc(d.location)}</span><span class="n${n?'':' z'}">${n} of ${D.slots.filter(s=>s.day===d.day).length*D.P} booked</span></button>`}).join('');
   const sl=D.slots.filter(s=>s.day===A.day);let rows='',lunch=false;
   sl.forEach(s=>{if(!isAM(s.start_at)&&!lunch){lunch=true;rows+=`<tr class="lunch"><td colspan="${D.P+1}">Lunch break · 1:00 pm – 2:00 pm</td></tr>`}
     let tds='';for(let p=1;p<=D.P;p++){const b=D.cell[s.id+'-'+p];const a=b&&D.who[b.email];
       const mv=b&&b.moved_by;
       const inner=b?`<span class="nm">${esc(nm(b.email))}</span><span class="rl">${esc(a&&a.role?a.role:'')}</span>${mv?`<span class="mvd">Moved by ${esc(b.moved_by)}</span>`:''}`:'Free';
-      tds+=`<td><div class="cellbtn${adm?' adm':' ro'}${b?' full':''}${mv?' moved':''}" data-s="${s.id}" data-p="${p}"${adm?` role="button" tabindex="0"${b?' draggable="true"':''}`:''}>${inner}</div></td>`}
+      const clk=adm||(mov&&b);
+      tds+=`<td><div class="cellbtn${mov?' adm':''}${clk?'':' ro'}${b?' full':''}${mv?' moved':''}" data-s="${s.id}" data-p="${p}"${clk?' role="button" tabindex="0"':''}${mov&&b?' draggable="true"':''}>${inner}</div></td>`}
     rows+=`<tr><td class="tm">${esc(tm(s.start_at))}<br><span class="muted small" style="font-weight:500">to ${esc(tm(s.end_at))}</span></td>${tds}</tr>`});
-  tb.innerHTML=`<div class="days" style="margin-top:0">${chips}</div><div class="scroll"><table><thead><tr><th>Time</th>${Array.from({length:D.P},(_,i)=>`<th>${esc(pl(i+1))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><p class="muted small"><span class="key"></span> Moved manually by an admin. ${adm?'Drag a booked interview onto another panel in the same row to move it (you will be asked to confirm). Click a cell for more options.':'View only. To move or cancel a booking, contact Michael or Sarfraj.'}</p>`;
+  tb.innerHTML=`<div class="days" style="margin-top:0">${chips}</div><div class="scroll"><table><thead><tr><th>Time</th>${Array.from({length:D.P},(_,i)=>`<th>${esc(pl(i+1))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><p class="muted small"><span class="key"></span> Moved manually by an admin. ${mov?'Drag a booked interview onto another panel in the same row to move it (you will be asked to confirm). You can also click a booked interview to move it.':'View only. To move an interview to a different panel, contact Michael or Sarfraj.'}</p>`;
   tb.querySelectorAll('.day').forEach(b=>b.onclick=()=>{A.day=b.dataset.day;tSched()});
-  if(adm){
+  if(mov){
     const cells=[...tb.querySelectorAll('.cellbtn.adm')];
-    cells.forEach(c=>{c.onclick=()=>cellDlg(+c.dataset.s,+c.dataset.p);c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();cellDlg(+c.dataset.s,+c.dataset.p)}}});
+    cells.filter(c=>!c.classList.contains('ro')).forEach(c=>{c.onclick=()=>cellDlg(+c.dataset.s,+c.dataset.p);c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();cellDlg(+c.dataset.s,+c.dataset.p)}}});
     const clear=()=>{A.drag=null;cells.forEach(c=>c.classList.remove('src','tgt','over'))};
     cells.forEach(c=>{
       c.addEventListener('dragstart',e=>{A.drag={s:+c.dataset.s,p:+c.dataset.p};try{e.dataTransfer.setData('text/plain',c.dataset.s+':'+c.dataset.p);e.dataTransfer.effectAllowed='move'}catch(x){}
@@ -337,7 +338,7 @@ function cellDlg(sid,p){
     const others=[];for(let q=1;q<=D.P;q++){if(q===p)continue;const o=D.cell[sid+'-'+q];others.push(`<button type="button" class="btn sm ghost mvp" data-q="${q}" style="justify-content:flex-start;width:100%;white-space:normal;text-align:left">${esc(pl(q))} · ${o?esc(nm(o.email))+' (swap)':'free'}</button>`)}
     openDlg(`${head}<p style="margin:12px 0 0"><b>${esc(a.full_name||b.email)}</b><br><span class="muted small">${esc(a.role||'')}${a.level?' · Level: '+esc(lvName(a.level)):''}<br>${esc(b.email)}${b.moved_by?'<br>Moved by '+esc(b.moved_by):''}</span></p>
     <label>Move to another panel at this time</label><div style="display:grid;gap:8px">${others.join('')}</div>
-    <details style="margin-top:16px"><summary class="small" style="cursor:pointer;font-weight:700">Move to a different time, or cancel</summary>
+    ${A.role!=='admin'?'<div class="actions"><button class="btn sm ghost" id="cl" type="button">Close</button></div>':''}<details style="margin-top:16px"${A.role!=='admin'?' hidden':''}><summary class="small" style="cursor:pointer;font-weight:700">Move to a different time, or cancel</summary>
     <label for="ms">Move to time</label><select id="ms">${slotOptions(sid)}</select><label for="mp">Panel</label><select id="mp">${panelOptions(p)}</select>
     <div class="actions"><button class="btn sm danger" id="cx" type="button">Cancel booking</button><span style="flex:1"></span><button class="btn sm ghost" id="cl" type="button">Close</button><button class="btn sm navy" id="mv" type="button">Move</button></div>
     <p class="muted small" style="margin:12px 0 0">Cancelling frees the place and lets this candidate choose a new time themselves.</p></details>`);
