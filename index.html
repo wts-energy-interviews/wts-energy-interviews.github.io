@@ -112,7 +112,9 @@ dialog{border:0;border-radius:16px;padding:0;width:min(540px,92vw);box-shadow:0 
 @media(max-width:640px){table.stack thead{display:none}table.stack tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}table.stack td{display:block;border:0;padding:2px 0}table.stack td:first-child{font-weight:700}table.stack td:last-child{text-align:left!important;padding-top:8px}}
 .who{display:inline-flex;border:1.5px solid var(--lav);border-radius:12px;overflow:hidden;margin:0 0 22px;max-width:100%}.who button{border:0;background:#fff;padding:0 18px;min-height:44px;font-weight:700;cursor:pointer;color:var(--body);white-space:nowrap}.who button[aria-pressed=true]{background:var(--navy);color:#fff}
 .slot.mine:disabled{background:var(--tB);color:var(--navy);border-color:#BFE3F5}.slot.mine:disabled .f{color:var(--navy)}
-.cellbtn.ro{cursor:default}.cellbtn.ro:hover{border-color:var(--lav)}.cellbtn.ro.full:hover{border-color:transparent}
+.cellbtn.ro{cursor:default}.cellbtn.adm.full{cursor:grab}.cellbtn.moved{background:#FFF4DF;border:1.5px solid #F5C66B;border-left:5px solid var(--amber)}.cellbtn .mvd{display:block;font-size:11px;font-weight:700;color:#8A5A00;margin-top:2px}
+.cellbtn.src{opacity:.45}.cellbtn.tgt{border-color:var(--blue);border-style:dashed}.cellbtn.over{background:var(--tB);border-color:var(--blue);border-style:solid;box-shadow:inset 0 0 0 2px var(--blue)}
+.key{display:inline-block;width:12px;height:12px;border-radius:3px;background:#FFF4DF;border:1px solid #F5C66B;border-left:4px solid var(--amber);vertical-align:-1px;margin-right:4px}.cellbtn.ro:hover{border-color:var(--lav)}.cellbtn.ro.full:hover{border-color:transparent}
 .trow{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;z-index:60;max-width:92vw;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25)}.toast.bad{background:var(--red)}
 </style>
@@ -160,13 +162,10 @@ function signIn(mode,msg,val,admMode){
   const wts=mode==='wts';
   $('#hero').innerHTML=heroCand;$('#foot').hidden=false;
   const tabs=`<div class="who" role="group" aria-label="Sign in as"><button type="button" data-m="cand" aria-pressed="${!wts}">Candidate</button><button type="button" data-m="wts" aria-pressed="${wts}">WTS Energy</button></div>`;
-  if(wts){const am=!!admMode;A.adm=am;
-    app.innerHTML=tabs+(am?`<form id="wf" novalidate><h2>Admin sign-in</h2><p class="muted">Enter the admin passcode to manage approved emails, bookings and settings.</p>
-    <label class="lbl" for="ap">Admin passcode</label><div class="row"><input id="ap" type="password" autocomplete="current-password"><button class="btn navy" id="ab">Sign in</button></div>`
-    :`<form id="wf" novalidate><h2>WTS Energy sign-in</h2><p class="muted">View-only overview of every interview day, time and panel, and who is booked into each. Sign in with your WTS Energy login and password.</p>
+  if(wts){
+    app.innerHTML=tabs+`<form id="wf" novalidate><h2>WTS Energy sign-in</h2><p class="muted">Overview of every interview day, time and panel, and who is booked into each. Sign in with your WTS Energy login and password. Admins use the admin password.</p>
     <label class="lbl" for="we">Login</label><input id="we" type="email" autocomplete="username" inputmode="email" placeholder="name@wtsenergy.com" value="${esc(val||'')}">
-    <label class="lbl" for="ap">Password</label><div class="row"><input id="ap" type="password" autocomplete="current-password"><button class="btn navy" id="ab">Sign in</button></div>`)
-    +`<p class="err">${esc(msg||'')}</p><p class="small" style="margin:4px 0 0"><button class="link" id="swa" type="button">${am?'WTS Energy team? Sign in with your login':'Admin sign-in'}</button></p></form>`;
+    <label class="lbl" for="ap">Password</label><div class="row"><input id="ap" type="password" autocomplete="current-password"><button class="btn navy" id="ab">Sign in</button></div><p class="err">${esc(msg||'')}</p></form>`;
   }else{
     app.innerHTML=tabs+`<form id="ef" novalidate><h2>Candidate sign-in</h2><p class="muted">Use the email address your WTS Energy recruiter contacted you on. Only approved email addresses can book. Sign in again at any time to view or change your interview time.</p>
     <label class="lbl" for="em">Email address</label><div class="row"><input id="em" type="email" autocomplete="email" inputmode="email" placeholder="name@example.com" value="${esc(val||'')}"><button class="btn" id="eb">Continue</button></div>
@@ -174,10 +173,8 @@ function signIn(mode,msg,val,admMode){
   }
   app.querySelectorAll('.who button').forEach(b=>b.onclick=()=>{const m=b.dataset.m;try{history.replaceState(null,'',m==='wts'?'#wts':location.pathname+location.search)}catch(e){}signIn(m)});
   if(wts){const ap=$('#ap'),we=$('#we');(we&&!we.value?we:ap).focus();
-    $('#swa').onclick=()=>signIn('wts','','',!A.adm);
     $('#wf').addEventListener('submit',async e=>{e.preventDefault();let v;
-      if(A.adm){v=ap.value.trim();if(!v)return}
-      else{const em=we.value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){toast('Enter your login (your WTS Energy email address).',true);return}if(!ap.value){toast('Enter the password.',true);return}v=em+'|'+ap.value}
+      {const em=we.value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){toast('Enter your login (your WTS Energy email address).',true);return}if(!ap.value){toast('Enter the password.',true);return}v=em+'|'+ap.value}
       A.pass=v;$('#ab').disabled=true;$('#ab').textContent='Checking…';await load(false)});
     return}
   const f=$('#ef'),em=$('#em');em.focus();
@@ -271,10 +268,10 @@ function adminLogin(msg){signIn('wts',msg)}
 function stopA(){clearInterval(A.timer);A.timer=null}
 async function load(silent){
   try{const r=await rpc('iv_admin_data',{p_pass:A.pass});
-    if(!r.ok){try{sessionStorage.removeItem('iv_admin')}catch(e){}const had=A.pass,wasAdm=A.adm;A.pass='';A.role='';signIn('wts',had?(wasAdm?'That passcode is not right.':'Login or password not recognised. Check both, or ask the admin to add you.'):'',had&&!wasAdm?had.split('|')[0]:'',wasAdm);return}
+    if(!r.ok){try{sessionStorage.removeItem('iv_admin')}catch(e){}const had=A.pass;A.pass='';A.role='';signIn('wts',had?'Login or password not recognised. Check both, or ask the admin to add you.':'',had&&had.includes('|')?had.split('|')[0]:'');return}
     try{sessionStorage.setItem('iv_admin',A.pass)}catch(e){}
     A.role=r.role;$('#foot').hidden=true;A.D=r;index();if(!A.day)A.day=r.days[0]&&r.days[0].day;adminRender();
-    if(!A.timer)A.timer=setInterval(()=>{const a=document.activeElement;if(document.visibilityState==='visible'&&!dlg.open&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))load(true)},30000);
+    if(!A.timer)A.timer=setInterval(()=>{const a=document.activeElement;if(document.visibilityState==='visible'&&!dlg.open&&!A.drag&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))load(true)},30000);
   }catch(e){if(!silent)signIn('wts','Could not connect. Try again.')}
 }
 function index(){const D=A.D;D.P=D.config.panels;D.slot={};D.slots.forEach(s=>D.slot[s.id]=s);D.dayBy={};D.days.forEach(d=>D.dayBy[d.day]=d);D.bk={};D.cell={};D.bookings.forEach(b=>{D.bk[b.email]=b;D.cell[b.slot_id+'-'+b.panel]=b});D.who={};D.allowed.forEach(a=>D.who[a.email]=a)}
@@ -287,9 +284,9 @@ const where=b=>{const s=A.D.slot[b.slot_id],d=A.D.dayBy[s.day];return`${dayS(s.d
 function adminRender(){
   const D=A.D,booked=D.bookings.length,cap=D.slots.length*D.P,adm=A.role==='admin';
   if(!adm&&A.tab==='settings')A.tab='schedule';
-  $('#hero').innerHTML=`<h1>${adm?'Interview allocation':'Interview overview'}</h1><p>IMI Malaysia interviews · ${D.days.length} days · ${D.slots.length} times · ${D.P} panels · ${cap} places. Candidate bookings are <b style="color:#FCA400">${D.config.open?'open':'closed'}</b>.</p>`;
+  $('#hero').innerHTML=`<h1>Interview overview</h1><p>IMI Malaysia interviews · ${D.days.length} days · ${D.slots.length} times · ${D.P} panels · ${cap} places. Candidate bookings are <b style="color:#FCA400">${D.config.open?'open':'closed'}</b>.</p>`;
   const tabs=adm?[['schedule','Schedule'],['people','Approved emails ('+D.allowed.length+')'],['log','Activity'],['settings','Settings']]:[['schedule','Schedule'],['people','Candidates ('+D.allowed.length+')'],['log','Activity']];
-  app.innerHTML=`<div class="ahead"><h2 style="margin:0">${adm?'Admin':'WTS Energy'} ${adm?'':'<span class="pill no" style="vertical-align:middle;margin-left:6px">View only</span>'}</h2><div class="actions" style="margin:0"><button class="btn sm ghost" id="rf" type="button">Refresh</button><button class="btn sm navy" id="pdf" type="button">Download schedule (PDF)</button><button class="btn sm ghost" id="lo" type="button">Sign out</button></div></div>
+  app.innerHTML=`<div class="ahead"><h2 style="margin:0">WTS Energy <span class="pill ${adm?'ok':'no'}" style="vertical-align:middle;margin-left:6px">${adm?'Admin':'View only'}</span></h2><div class="actions" style="margin:0"><button class="btn sm ghost" id="rf" type="button">Refresh</button><button class="btn sm navy" id="pdf" type="button">Download schedule (PDF)</button><button class="btn sm ghost" id="lo" type="button">Sign out</button></div></div>
   <div class="stats">${[['all',D.allowed.length,'Approved candidates',''],['yes',booked,'Booked',' hi'],['no',D.allowed.length-booked,'Approved, not yet booked','']].map(([f,n,l,c])=>`<button type="button" class="stat${c}${A.tab==='people'&&A.f===f?' on':''}" data-go="${f}"><b>${n}</b><span>${l}</span><i>View list →</i></button>`).join('')}<button type="button" class="stat${A.tab==='schedule'?' on':''}" data-go="sched"><b>${cap-booked}</b><span>Places left of ${cap}</span><i>View schedule →</i></button></div>
   <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button class="tab" role="tab" type="button" data-t="${k}" aria-selected="${A.tab===k}">${esc(l)}</button>`).join('')}</div><div id="tb"></div>`;
   $('#rf').onclick=()=>load(false).then(()=>toast('Updated'));
@@ -305,12 +302,25 @@ function tSched(){
   const sl=D.slots.filter(s=>s.day===A.day);let rows='',lunch=false;
   sl.forEach(s=>{if(!isAM(s.start_at)&&!lunch){lunch=true;rows+=`<tr class="lunch"><td colspan="${D.P+1}">Lunch break · 1:00 pm – 2:00 pm</td></tr>`}
     let tds='';for(let p=1;p<=D.P;p++){const b=D.cell[s.id+'-'+p];const a=b&&D.who[b.email];
-      const inner=b?`<span class="nm">${esc(nm(b.email))}</span><span class="rl">${esc(a&&a.role?a.role:'')}${b.by_admin&&adm?' · placed by admin':''}</span>`:(adm?'Free · place someone':'Free');
-      tds+=adm?`<td><button type="button" class="cellbtn${b?' full':''}" data-s="${s.id}" data-p="${p}">${inner}</button></td>`:`<td><div class="cellbtn ro${b?' full':''}">${inner}</div></td>`}
+      const mv=b&&b.moved_by;
+      const inner=b?`<span class="nm">${esc(nm(b.email))}</span><span class="rl">${esc(a&&a.role?a.role:'')}</span>${mv?`<span class="mvd">Moved by ${esc(b.moved_by)}</span>`:''}`:'Free';
+      tds+=`<td><div class="cellbtn${adm?' adm':' ro'}${b?' full':''}${mv?' moved':''}" data-s="${s.id}" data-p="${p}"${adm?` role="button" tabindex="0"${b?' draggable="true"':''}`:''}>${inner}</div></td>`}
     rows+=`<tr><td class="tm">${esc(tm(s.start_at))}<br><span class="muted small" style="font-weight:500">to ${esc(tm(s.end_at))}</span></td>${tds}</tr>`});
-  tb.innerHTML=`<div class="days" style="margin-top:0">${chips}</div><div class="scroll"><table><thead><tr><th>Time</th>${Array.from({length:D.P},(_,i)=>`<th>${esc(pl(i+1))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><p class="muted small">${adm?'Click a booked cell to move or cancel it. Click a free cell to place an approved candidate there.':'View only. To move or cancel a booking, contact the admin.'}</p>`;
+  tb.innerHTML=`<div class="days" style="margin-top:0">${chips}</div><div class="scroll"><table><thead><tr><th>Time</th>${Array.from({length:D.P},(_,i)=>`<th>${esc(pl(i+1))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><p class="muted small"><span class="key"></span> Moved manually by an admin. ${adm?'Drag a booked interview onto another panel in the same row to move it (you will be asked to confirm). Click a cell for more options.':'View only. To move or cancel a booking, contact Michael or Sarfraj.'}</p>`;
   tb.querySelectorAll('.day').forEach(b=>b.onclick=()=>{A.day=b.dataset.day;tSched()});
-  if(adm)tb.querySelectorAll('button.cellbtn').forEach(b=>b.onclick=()=>cellDlg(+b.dataset.s,+b.dataset.p));
+  if(adm){
+    const cells=[...tb.querySelectorAll('.cellbtn.adm')];
+    cells.forEach(c=>{c.onclick=()=>cellDlg(+c.dataset.s,+c.dataset.p);c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();cellDlg(+c.dataset.s,+c.dataset.p)}}});
+    const clear=()=>{A.drag=null;cells.forEach(c=>c.classList.remove('src','tgt','over'))};
+    cells.forEach(c=>{
+      c.addEventListener('dragstart',e=>{A.drag={s:+c.dataset.s,p:+c.dataset.p};try{e.dataTransfer.setData('text/plain',c.dataset.s+':'+c.dataset.p);e.dataTransfer.effectAllowed='move'}catch(x){}
+        c.classList.add('src');cells.forEach(o=>{if(+o.dataset.s===A.drag.s&&o!==c)o.classList.add('tgt')})});
+      c.addEventListener('dragend',clear);
+      c.addEventListener('dragover',e=>{if(A.drag&&+c.dataset.s===A.drag.s&&+c.dataset.p!==A.drag.p){e.preventDefault();c.classList.add('over')}});
+      c.addEventListener('dragleave',()=>c.classList.remove('over'));
+      c.addEventListener('drop',e=>{e.preventDefault();const d=A.drag;clear();if(d&&+c.dataset.s===d.s&&+c.dataset.p!==d.p)confirmMove(d.s,d.p,+c.dataset.p)});
+    });
+  }
 }
 function slotOptions(sel){const D=A.D;return D.days.map(d=>`<optgroup label="${esc(dayS(d.day)+' · '+d.location)}">${D.slots.filter(s=>s.day===d.day).map(s=>{const n=D.bookings.filter(b=>b.slot_id===s.id).length;return`<option value="${s.id}" ${s.id===sel?'selected':''}>${esc(dayS(s.day)+' '+tm(s.start_at))} (${D.P-n} free)</option>`}).join('')}</optgroup>`).join('')}
 function panelOptions(sel){let o='<option value="">First free panel</option>';for(let p=1;p<=A.D.P;p++)o+=`<option value="${p}" ${p===sel?'selected':''}>${esc(pl(p))}</option>`;return o}
@@ -324,11 +334,15 @@ function cellDlg(sid,p){
   const D=A.D,s=D.slot[sid],d=D.dayBy[s.day],b=D.cell[sid+'-'+p];
   const head=`<p class="muted small" style="margin:0 0 4px">${esc(dayL(s.day))} · ${esc(d.location)}</p><h2>${esc(tm(s.start_at))} – ${esc(tm(s.end_at))} · ${esc(pl(p))}</h2>`;
   if(b){const a=D.who[b.email]||{};
-    openDlg(`${head}<p style="margin:12px 0 0"><b>${esc(a.full_name||b.email)}</b><br><span class="muted small">${esc(a.role||'')}${a.level?' · Level: '+esc(lvName(a.level)):''}<br>${esc(b.email)}</span></p>
+    const others=[];for(let q=1;q<=D.P;q++){if(q===p)continue;const o=D.cell[sid+'-'+q];others.push(`<button type="button" class="btn sm ghost mvp" data-q="${q}" style="justify-content:flex-start;width:100%;white-space:normal;text-align:left">${esc(pl(q))} · ${o?esc(nm(o.email))+' (swap)':'free'}</button>`)}
+    openDlg(`${head}<p style="margin:12px 0 0"><b>${esc(a.full_name||b.email)}</b><br><span class="muted small">${esc(a.role||'')}${a.level?' · Level: '+esc(lvName(a.level)):''}<br>${esc(b.email)}${b.moved_by?'<br>Moved by '+esc(b.moved_by):''}</span></p>
+    <label>Move to another panel at this time</label><div style="display:grid;gap:8px">${others.join('')}</div>
+    <details style="margin-top:16px"><summary class="small" style="cursor:pointer;font-weight:700">Move to a different time, or cancel</summary>
     <label for="ms">Move to time</label><select id="ms">${slotOptions(sid)}</select><label for="mp">Panel</label><select id="mp">${panelOptions(p)}</select>
     <div class="actions"><button class="btn sm danger" id="cx" type="button">Cancel booking</button><span style="flex:1"></span><button class="btn sm ghost" id="cl" type="button">Close</button><button class="btn sm navy" id="mv" type="button">Move</button></div>
-    <p class="muted small" style="margin:12px 0 0">Cancelling frees the place and lets this candidate choose a new time themselves.</p>`);
+    <p class="muted small" style="margin:12px 0 0">Cancelling frees the place and lets this candidate choose a new time themselves.</p></details>`);
     $('#cl').onclick=closeDlg;
+    dlgc.querySelectorAll('.mvp').forEach(x=>x.onclick=()=>confirmMove(sid,p,+x.dataset.q));
     $('#mv').onclick=async()=>{const ns=+$('#ms').value,np=$('#mp').value?+$('#mp').value:null;if(ns===sid&&np===p){closeDlg();return}$('#mv').disabled=true;if(await assign(b.email,ns,np)){closeDlg();toast('Booking moved');await load(true)}else $('#mv').disabled=false};
     const cx=$('#cx');cx.onclick=async()=>{if(!cx.dataset.sure){cx.dataset.sure=1;cx.textContent='Yes, cancel it';return}cx.disabled=true;if(await assign(b.email,null,null)){closeDlg();toast('Booking cancelled');await load(true)}};
   }else{
@@ -338,6 +352,23 @@ function cellDlg(sid,p){
     $('#cl').onclick=closeDlg;
     if(free.length)$('#pl').onclick=async()=>{$('#pl').disabled=true;if(await assign($('#pc').value,sid,p)){closeDlg();toast('Candidate placed');await load(true)}else $('#pl').disabled=false};
   }
+}
+function confirmMove(sid,from,to){
+  const D=A.D,s=D.slot[sid],d=D.dayBy[s.day],b=D.cell[sid+'-'+from],o=D.cell[sid+'-'+to];if(!b)return;
+  const a=D.who[b.email]||{};
+  openDlg(`<h2>Move this interview to another panel?</h2>
+  <p style="margin:12px 0 4px"><b>${esc(a.full_name||b.email)}</b>${a.role?'<br><span class="muted small">'+esc(a.role)+'</span>':''}</p>
+  <p class="muted small" style="margin:0 0 10px">${esc(dayL(s.day))} · ${esc(tm(s.start_at))} – ${esc(tm(s.end_at))} · ${esc(d.location)}</p>
+  <p style="margin:0">From <b>${esc(pl(from))}</b><br>To <b>${esc(pl(to))}</b></p>
+  ${o?`<p class="note" style="margin-top:12px"><b>${esc(nm(o.email))}</b> is on ${esc(pl(to))} at this time and will swap to ${esc(pl(from))}.</p>`:''}
+  <p class="muted small">The interview will be marked as moved manually.</p>
+  <div class="actions"><button class="btn ghost" id="mn" type="button">Cancel</button><button class="btn navy" id="my" type="button">Accept and move</button></div>`);
+  $('#mn').onclick=closeDlg;
+  $('#my').onclick=async()=>{const y=$('#my');y.disabled=true;y.textContent='Moving…';
+    try{const r=await rpc('iv_admin_move_panel',{p_pass:A.pass,p_slot_id:sid,p_from:from,p_to:to});closeDlg();
+      if(r.ok){toast(r.swapped?'Interviews swapped':'Interview moved');await load(true)}
+      else{toast({gone:'That booking has just changed. The schedule has been refreshed.',bad_panel:'Choose a different panel.'}[r.error]||AERR[r.error]||'Could not move.',true);if(r.error==='bad_pass')signIn('wts');else await load(true)}}
+    catch(e){closeDlg();toast('Could not connect.',true)}};
 }
 function parseRows(txt){const rows=[],bad=[];txt.split(/\r?\n/).forEach(l=>{if(!l.trim())return;const parts=l.split(/\t|,|;/).map(x=>x.trim().replace(/^"|"$/g,''));const i=parts.findIndex(x=>x.includes('@'));if(i<0){bad.push(l.trim());return}const rest=parts.filter((x,j)=>j!==i&&x);rows.push({email:parts[i],full_name:rest[0]||'',role:rest.slice(1).join(', ')})});return{rows,bad}}
 function tPeople(){
@@ -383,7 +414,7 @@ function tSettings(){
   ${(D.team||[]).map(t=>`<div class="trow"><span><b>${esc(t.full_name||t.email)}</b>${t.full_name?` <span class="muted small">${esc(t.email)}</span>`:''}</span><button type="button" class="btn sm ghost trm" data-e="${esc(t.email)}">Remove</button></div>`).join('')||'<p class="muted small">No team members yet.</p>'}
   <label class="lbl" for="tta">Add team members: email, name (one per line)</label><textarea id="tta" style="min-height:80px" placeholder="name@wtsenergy.com, Full Name"></textarea><div class="actions" style="margin:10px 0 0"><button class="btn sm navy" id="tadd" type="button">Add team members</button></div>
   <label class="lbl">Change team password</label><div class="grid2"><input type="password" id="t1" placeholder="New team password (8+ characters)" autocomplete="new-password"><input type="password" id="t2" placeholder="Repeat new team password" autocomplete="new-password"></div><div class="actions" style="margin:12px 0 0"><button class="btn sm ghost" id="tc" type="button">Change team password</button></div></div>
-  <div class="panel"><h3>Admin passcode (yours only)</h3><div class="grid2"><input type="password" id="p1" placeholder="New passcode (8+ characters)" autocomplete="new-password"><input type="password" id="p2" placeholder="Repeat new passcode" autocomplete="new-password"></div><div class="actions" style="margin:12px 0 0"><button class="btn sm ghost" id="pw" type="button">Change passcode</button></div></div>`;
+  <div class="panel"><h3>Admin password (Michael and Sarfraj)</h3><div class="grid2"><input type="password" id="p1" placeholder="New passcode (8+ characters)" autocomplete="new-password"><input type="password" id="p2" placeholder="Repeat new passcode" autocomplete="new-password"></div><div class="actions" style="margin:12px 0 0"><button class="btn sm ghost" id="pw" type="button">Change passcode</button></div></div>`;
   $('#cpl').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Link copied')}catch(e){$('#lk').select();toast('Press Ctrl+C to copy',true)}};
   $('#sv').onclick=async()=>{const days=D.days.map(d=>({day:d.day,venue:document.querySelector(`.vn[data-d="${d.day}"]`).value,note:document.querySelector(`.nt[data-d="${d.day}"]`).value}));
     const co=Math.max(0,Math.min(168,parseInt($('#co').value,10)||0));$('#sv').disabled=true;
@@ -441,7 +472,7 @@ async function pdfSchedule(){
         doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(...ink);doc.text(T(tm(s.start_at)),M+3,y+4.7);
         doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);doc.text(T('to '+tm(s.end_at)),M+3,y+8.5);
         for(let p=1;p<=D.P;p++){const x=M+cT+(p-1)*cP,b=D.cell[s.id+'-'+p];
-          if(b){const a=D.who[b.email]||{};doc.setFillColor(...tB);doc.roundedRect(x+1,y+1,cP-2,rh-2,1.2,1.2,'F');
+          if(b){const a=D.who[b.email]||{};doc.setFillColor(...(b.moved_by?[255,244,223]:tB));doc.roundedRect(x+1,y+1,cP-2,rh-2,1.2,1.2,'F');
             doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(...ink);doc.text(fit(a.full_name||b.email,cP-7),x+3.5,y+4.7);
             const sub=a.role||'';
             if(sub){doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);doc.text(fit(sub,cP-7),x+3.5,y+8.5)}
