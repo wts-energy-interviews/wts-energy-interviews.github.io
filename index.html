@@ -46,7 +46,7 @@ input[type=email],input[type=text],input[type=password],input[type=number],selec
     <div class="hero" id="hero">
       <h1>Book your IMI interview in Malaysia</h1>
       <p>WTS Energy is arranging face-to-face interviews for International Maritime Industries (IMI) in Kuala Lumpur and Johor. Sign in with the email address your WTS Energy recruiter contacted you on, then choose one interview time. You can sign in again later to view or change it.</p>
-      <div class="facts"><span class="fact"><b>18–19 Dec</b> · Johor</span><span class="fact"><b>21 Dec</b> · Kuala Lumpur (tentative)</span><span class="fact"><b>40 min</b> interviews</span><span class="fact">Malaysia time (GMT+8)</span></div>
+      <div class="facts"><span class="fact"><b>18–19 Dec</b> · Johor</span><span class="fact"><b>21 Dec</b> · Kuala Lumpur</span><span class="fact"><b>40 min</b> interviews</span><span class="fact">Malaysia time (GMT+8)</span></div>
     </div>
   </div>
 </header>
@@ -464,27 +464,27 @@ async function pdfSchedule(){
       doc.setFont('helvetica','bold');doc.setFontSize(17);doc.setTextColor(...navy);doc.text(T(dayL(d.day)+' · '+d.location),M,M+30);
       doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...grey);
       doc.text(fit((d.venue?'Venue: '+d.venue:'Venue to be confirmed')+'   ·   '+n+' of '+sl.length*D.P+' places booked',W-2*M),M,M+36);
-      const top=M+41,tw=W-2*M,cT=34,cP=(tw-cT)/D.P,hH=8,rh=10.6;
+      const top=M+41,tw=W-2*M,cT=34,cP=(tw-cT)/D.P,hH=8,rh=Math.min(10.6,(H-15-(top+hH)-6)/Math.max(1,sl.length));
       doc.setFillColor(...navy);doc.rect(M,top,tw,hH,'F');
       doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(255,255,255);
       doc.text('Time',M+3,top+5.4);for(let p=1;p<=D.P;p++)doc.text(T(pl(p)),M+cT+(p-1)*cP+3.5,top+5.4);
       let y=top+hH,lunch=false;
       sl.forEach(s=>{
         if(!isAM(s.start_at)&&!lunch){lunch=true;doc.setFillColor(...card);doc.rect(M,y,tw,6,'F');doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);doc.text('Lunch break · 1:00 pm – 2:00 pm',W/2,y+4.1,{align:'center'});y+=6}
-        doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(...ink);doc.text(T(tm(s.start_at)),M+3,y+4.7);
-        doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);doc.text(T('to '+tm(s.end_at)),M+3,y+8.5);
+        doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(...ink);doc.text(T(tm(s.start_at)),M+3,y+rh*.44);
+        doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);doc.text(T('to '+tm(s.end_at)),M+3,y+rh*.8);
         for(let p=1;p<=D.P;p++){const x=M+cT+(p-1)*cP,b=D.cell[s.id+'-'+p];
           if(b){const a=D.who[b.email]||{};doc.setFillColor(...(b.moved_by?[255,244,223]:tB));doc.roundedRect(x+1,y+1,cP-2,rh-2,1.2,1.2,'F');
-            doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(...ink);doc.text(fit(a.full_name||b.email,cP-7),x+3.5,y+4.7);
+            doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(...ink);doc.text(fit(a.full_name||b.email,cP-7),x+3.5,y+rh*.44);
             const sub=a.role||'';
-            if(sub){doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);doc.text(fit(sub,cP-7),x+3.5,y+8.5)}
-          }else{doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...soft);doc.text('Free',x+3.5,y+6.5)}
+            if(sub){doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);doc.text(fit(sub,cP-7),x+3.5,y+rh*.8)}
+          }else{doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...soft);doc.text('Free',x+3.5,y+rh*.61)}
         }
         doc.setDrawColor(...line);doc.setLineWidth(0.25);doc.line(M,y+rh,W-M,y+rh);for(let q=0;q<D.P;q++){const vx=M+cT+q*cP;doc.line(vx,y,vx,y+rh)}y+=rh;
       });
             doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);
       doc.text('Prepared by WTS Energy for International Maritime Industries (IMI) · All times Malaysia time (GMT+8)',M,H-7);
-      doc.text(T('Generated '+made+' · Page '+(di+1)+' of '+D.days.length),W-M,H-7,{align:'right'});
+      doc.text(T('Generated '+made+' · Page '+(di+1)+' of '+D.days.filter(d=>D.slots.some(s=>s.day===d.day)).length),W-M,H-7,{align:'right'});
     });
     doc.save('IMI-interview-schedule.pdf');toast('PDF downloaded');
   }catch(e){toast('Could not create the PDF. Check your connection and try again.',true)}
