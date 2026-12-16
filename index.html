@@ -485,7 +485,7 @@ async function pdfSchedule(){
         doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(...ink);doc.text(T(tm(s.start_at)),M+3,y+rh*.44);
         doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);doc.text(T('to '+tm(s.end_at)),M+3,y+rh*.8);
         for(let p=1;p<=D.P;p++){const x=M+cT+(p-1)*cP,b=D.cell[s.id+'-'+p];
-          if(b){const a=D.who[b.email]||{};doc.setFillColor(...(b.moved_by?[255,244,223]:tB));doc.roundedRect(x+1,y+1,cP-2,rh-2,1.2,1.2,'F');
+          if(b){const a=D.who[b.email]||{};doc.setFillColor(...tB);doc.roundedRect(x+1,y+1,cP-2,rh-2,1.2,1.2,'F');
             doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(...ink);doc.text(fit(a.full_name||b.email,cP-7),x+3.5,y+rh*.44);
             const sub=a.role||'';
             if(sub){doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...grey);doc.text(fit(sub,cP-7),x+3.5,y+rh*.8)}
