@@ -465,8 +465,8 @@ async function pdfSchedule(){
       doc.setDrawColor(...line);doc.setLineWidth(0.3);doc.line(M,M+15,W-M,M+15);
       const sl=D.slots.filter(s=>s.day===d.day),n=D.bookings.filter(b=>D.slot[b.slot_id].day===d.day).length;
       doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...grey);doc.text('IMI Malaysia interviews · Interview schedule',M,M+22);
-      const bw=25,bg=2,bh=21,bx0=W-M-(ST.length*bw+(ST.length-1)*bg),by=M+18,lwid=bx0-M-6;
-      ST.forEach(([v,l,f,c],k)=>{const x=bx0+k*(bw+bg);doc.setFillColor(...f);doc.roundedRect(x,by,bw,bh,1.5,1.5,'F');
+      const bw=25,bg=2,bh=21,bx0=W-M-(ST.length*bw+(ST.length-1)*bg),by=M+18,lwid=di?W-2*M:bx0-M-6;
+      if(!di)ST.forEach(([v,l,f,c],k)=>{const x=bx0+k*(bw+bg);doc.setFillColor(...f);doc.roundedRect(x,by,bw,bh,1.5,1.5,'F');
         doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(...c);doc.text(String(v),x+3,by+8.5);
         doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...grey);doc.text(doc.splitTextToSize(T(l),bw-5),x+3,by+13.5)});
       const ttl=T(dayL(d.day)+' · '+d.location);let fs=17;doc.setFont('helvetica','bold');doc.setFontSize(fs);while(fs>12&&doc.getTextWidth(ttl)>lwid){fs-=0.5;doc.setFontSize(fs)}
