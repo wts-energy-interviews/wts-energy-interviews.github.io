@@ -455,6 +455,8 @@ async function pdfSchedule(){
     const lw=imgData($('.lw')),li=imgData($('.li')),made=T(fLog.format(new Date()));
     const navy=[62,68,87],ink=[34,39,58],grey=[123,128,144],soft=[185,189,200],tB=[234,246,252],line=[225,228,238],card=[244,245,250];
     const fit=(t,w)=>{t=T(t);if(doc.getTextWidth(t)<=w)return t;let o=t;while(o.length>1&&doc.getTextWidth(o+'…')>w)o=o.slice(0,-1);return o+'…'};
+    const Wd=D.withdrawn||[],bk=D.bookings.length,cap=D.slots.length*D.P;
+    const ST=[[D.allowed.length+Wd.length,'Approved candidates',card,navy],[bk,'Booked',[255,244,223],navy],[D.allowed.length-bk,'Approved, not yet booked',card,navy],[Wd.length,'Rejected',[253,238,238],[180,35,24]],[cap-bk,'Places left of '+cap,card,navy]];
     D.days.filter(d=>D.slots.some(s=>s.day===d.day)).forEach((d,di)=>{
       if(di)doc.addPage();
       const wh=9,ih=12.5;
@@ -463,10 +465,17 @@ async function pdfSchedule(){
       doc.setDrawColor(...line);doc.setLineWidth(0.3);doc.line(M,M+15,W-M,M+15);
       const sl=D.slots.filter(s=>s.day===d.day),n=D.bookings.filter(b=>D.slot[b.slot_id].day===d.day).length;
       doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...grey);doc.text('IMI Malaysia interviews · Interview schedule',M,M+22);
-      doc.setFont('helvetica','bold');doc.setFontSize(17);doc.setTextColor(...navy);doc.text(T(dayL(d.day)+' · '+d.location),M,M+30);
+      const bw=25,bg=2,bh=21,bx0=W-M-(ST.length*bw+(ST.length-1)*bg),by=M+18,lwid=bx0-M-6;
+      ST.forEach(([v,l,f,c],k)=>{const x=bx0+k*(bw+bg);doc.setFillColor(...f);doc.roundedRect(x,by,bw,bh,1.5,1.5,'F');
+        doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(...c);doc.text(String(v),x+3,by+8.5);
+        doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(...grey);doc.text(doc.splitTextToSize(T(l),bw-5),x+3,by+13.5)});
+      const ttl=T(dayL(d.day)+' · '+d.location);let fs=17;doc.setFont('helvetica','bold');doc.setFontSize(fs);while(fs>12&&doc.getTextWidth(ttl)>lwid){fs-=0.5;doc.setFontSize(fs)}
+      doc.setTextColor(...navy);doc.text(ttl,M,M+30);
       doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...grey);
-      doc.text(fit((d.venue?'Venue: '+d.venue:'Venue to be confirmed')+'   ·   '+n+' of '+sl.length*D.P+' places booked',W-2*M),M,M+36);
-      const top=M+41,tw=W-2*M,cT=34,cP=(tw-cT)/D.P,hH=8,rh=Math.min(10.6,(H-15-(top+hH)-6)/Math.max(1,sl.length));
+      doc.setFontSize(8.5);const vl=doc.splitTextToSize(T(d.venue?'Venue: '+d.venue:'Venue to be confirmed'),lwid).slice(0,2);
+      vl.forEach((t,k)=>doc.text(t,M,M+35.3+k*3.7));
+      doc.text(T(n+' of '+sl.length*D.P+' places booked on this day'),M,M+35.3+vl.length*3.7+0.6);
+      const top=M+47,tw=W-2*M,cT=34,cP=(tw-cT)/D.P,hH=8,rh=Math.min(10.6,(H-15-(top+hH)-6)/Math.max(1,sl.length));
       doc.setFillColor(...navy);doc.rect(M,top,tw,hH,'F');
       doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(255,255,255);
       doc.text('Time',M+3,top+5.4);for(let p=1;p<=D.P;p++)doc.text(T(pl(p)),M+cT+(p-1)*cP+3.5,top+5.4);
